@@ -56,7 +56,8 @@ async function cargar() {
     sb.from('alergias_perfil').select('alergeno').eq('perfil_id', E.uid),
     sb.from('pesajes').select('peso_kg,dia').eq('perfil_id', E.uid).order('dia', { ascending: false }).limit(1)
   ]);
-  if (error || !perfil) { E.vista = 'sin-hogar'; return render(); }
+  if (error) { E.vista = 'sin-hogar'; E.error = 'Error de la base de datos: ' + error.message; return render(); }
+  if (!perfil) { E.vista = 'sin-hogar'; E.error = ''; return render(); }
   E.perfil = perfil; E.perfiles = perfiles || []; E.hogar = (hogares || [])[0];
   E.alergias = (alergias || []).map((a) => a.alergeno);
   E.peso = pesos && pesos[0] ? Number(pesos[0].peso_kg) : null;
@@ -187,7 +188,10 @@ function vistaLogin() {
 function vistaSinHogar() {
   return `<div class="pantalla" style="justify-content:center;text-align:center">
     <h1>Falta un paso</h1>
-    <p class="texto">Has entrado bien, pero tu usuario todavía no está unido a vuestro hogar. Ejecuta el script <b>02_hogar.sql</b> en Supabase con tu correo exacto y vuelve a abrir la app.</p>
+    ${E.error
+      ? `<p class="texto">Has entrado bien, pero la app no puede leer la base de datos.</p><p class="error" role="alert">${esc(E.error)}</p><p class="nota">Pásale este mensaje a Claude para arreglarlo.</p>`
+      : '<p class="texto">Has entrado bien, pero tu usuario todavía no está unido a vuestro hogar. Ejecuta el script <b>02_hogar.sql</b> en Supabase con tu correo exacto y vuelve a abrir la app.</p>'}
+    <button class="boton" data-a="reintentar">Volver a intentarlo</button>
     <button class="boton sec" data-a="salir">Cerrar sesión</button>
   </div>`;
 }
@@ -459,6 +463,7 @@ app.addEventListener('click', async (e) => {
   if (a === 'editar') { empezarOnboarding('editar', v); render(); return scrollTo(0, 0); }
   if (a === 'persona') { E.verPersona = v; return render(); }
   if (a === 'ir') { E.vista = v; E.onb = null; E.error = ''; render(); return scrollTo(0, 0); }
+  if (a === 'reintentar') { E.vista = 'cargando'; E.error = ''; render(); return cargar(); }
   if (a === 'salir') { await sb.auth.signOut(); E.vista = 'login'; E.perfil = null; E.onb = null; return render(); }
 });
 
